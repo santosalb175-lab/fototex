@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FotoTeX</title>
+<meta name="description" content="Converta fotos de caderno, lousa ou livro em código LaTeX.">
+<meta name="theme-color" content="#EEF1F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A1020" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FotoTeX">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,500;0,700;1,500&display=swap">
+<style>
+  /* Layout: bancada em papel quadriculado. Uma coluna no celular; no computador, fotos e opções à esquerda e código à direita. */
+  :root {
+    --bg: #EEF1F6; --paper: #FFFFFF; --ink: #101B33; --muted: #55627F; --line: #C9D2E3;
+    --accent: #2347C8; --accent-ink: #FFFFFF; --grid: rgba(35, 71, 200, .07); --code-bg: #F7F9FD;
+    --warn: #A5480A; --danger: #B3261E; --ok: #1B7F4B;
+    --font-display: "STIX Two Text", "Latin Modern Roman", Georgia, serif;
+    --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-code: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0A1020; --paper: #111A33; --ink: #E6EBF7; --muted: #94A1C0; --line: #27335C;
+      --accent: #86A3FF; --accent-ink: #0A1020; --grid: rgba(134, 163, 255, .08); --code-bg: #0B1226;
+      --warn: #F0A15E; --danger: #FF8A80; --ok: #6ED39B; color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background-color: var(--bg);
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 24px 24px; color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  }
+  .wrap {
+    max-width: 1180px; margin: 0 auto;
+    padding-top: max(24px, env(safe-area-inset-top, 0px));
+    padding-bottom: max(40px, env(safe-area-inset-bottom, 0px));
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+  .brand { min-width: 0; }
+  h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(2.2rem, 7vw, 3.2rem); letter-spacing: -.01em; line-height: 1; margin: 0 0 6px; }
+  h1 .tex { font-style: italic; font-weight: 500; }
+  h1 .tex .e { display: inline-block; transform: translateY(.18em); margin-inline: -.06em; }
+  .brand p { margin: 0; color: var(--muted); max-width: 52ch; }
+  .head-tools { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+  .notice { border: 1px solid var(--warn); color: var(--warn); background: var(--paper); padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; }
+  .grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 880px) { .grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+  .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 18px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+  .label { font-size: .72rem; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  .panel.settings { margin-bottom: 18px; }
+  .panel.settings h2 { font-family: var(--font-display); font-size: 1.3rem; margin: 0; }
+
+  .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pick button { min-height: 76px; flex-direction: column; display: flex; align-items: center; justify-content: center; gap: 2px; font-family: var(--font-display); font-size: 1.15rem; border-style: dashed; border-width: 1.5px; }
+  .pick button span { font-family: var(--font-body); font-size: .8rem; font-weight: 400; color: var(--muted); }
+  .drop-over { border-color: var(--accent) !important; background: var(--code-bg) !important; }
+
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .thumb { position: relative; margin: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--code-bg); }
+  .thumb img { display: block; width: 100%; height: 118px; object-fit: cover; }
+  .thumb figcaption { font-size: .75rem; padding: 4px 8px; color: var(--muted); border-top: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .thumb button { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%; line-height: 1; font-size: 1.1rem; }
+
+  .fields { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 520px) and (max-width: 879px) { .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .field.wide { grid-column: 1 / -1; }
+  select, input[type="password"], input[type="text"], textarea.extra {
+    font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line);
+    border-radius: 6px; padding: 9px 10px; min-height: 44px; width: 100%;
+  }
+  textarea.extra { min-height: 88px; resize: vertical; }
+  input[type="password"], input[type="text"].mono { font-family: var(--font-code); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label { text-align: center; padding: 9px 8px; cursor: pointer; font-size: .9rem; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+  .seg input:checked + label { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  button { font: inherit; font-weight: 600; cursor: pointer; border-radius: 6px; padding: 10px 16px; min-height: 44px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button.small { min-height: 38px; padding: 6px 12px; font-size: .88rem; }
+  select:focus-visible, textarea:focus-visible, input:focus-visible, button:focus-visible, #out:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .actions .primary { flex: 1 1 170px; }
+  .hint { color: var(--muted); font-size: .8rem; margin: 0; }
+  .hint a { color: var(--accent); }
+
+  .out-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .out-head .tools { display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 99px; font-size: .7rem; letter-spacing: .06em; border: 1px solid var(--line); color: var(--muted); vertical-align: middle; }
+  #out {
+    font-family: var(--font-code); font-size: .84rem; line-height: 1.6; tab-size: 2; color: var(--ink);
+    background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; padding: 14px;
+    width: 100%; min-height: 380px; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto;
+  }
+  .status { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: .82rem; color: var(--muted); min-height: 1.4em; }
+  .status.err { color: var(--danger); }
+  .status.ok { color: var(--ok); }
+  footer { margin-top: 22px; color: var(--muted); font-size: .8rem; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div class="brand">
+      <h1>Foto<span class="tex">T<span class="e">E</span>X</span></h1>
+      <p>Fotografe um caderno, lousa ou página de livro e receba o código LaTeX.</p>
+    </div>
+    <div class="head-tools">
+      <button class="small" id="install" type="button" hidden>Instalar app</button>
+      <button class="small" id="cfg" type="button" aria-expanded="false" aria-controls="settings">Configurar</button>
+    </div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden></div>
+
+  <section class="panel settings" id="settings" aria-label="Configuração" hidden>
+    <h2>Chave da API</h2>
+    <div class="field">
+      <label class="label" for="key">Chave da API Anthropic</label>
+      <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-...">
+    </div>
+    <p class="hint" id="keyinfo"></p>
+    <p class="hint">Crie a chave em <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> e adicione créditos. A chave fica guardada só neste aparelho e é enviada apenas para api.anthropic.com. Use uma chave exclusiva para este app e defina um limite de gasto mensal no Console.</p>
+    <div class="actions">
+      <button class="primary" id="savekey" type="button">Salvar chave</button>
+      <button id="delkey" type="button">Remover chave</button>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="panel" aria-label="Entrada">
+      <div>
+        <div class="label" style="margin-bottom:8px">1 · Fotos</div>
+        <div class="pick" id="pick">
+          <button type="button" id="btn-cam">Tirar foto<span>abre a câmera</span></button>
+          <button type="button" id="btn-gal">Galeria<span>ou arraste / cole</span></button>
+        </div>
+        <input id="cam" type="file" accept="image/*" capture="environment" hidden>
+        <input id="gal" type="file" accept="image/*" multiple hidden>
+      </div>
+
+      <div class="thumbs" id="thumbs" aria-live="polite"></div>
+
+      <div class="fields">
+        <div class="field wide">
+          <span class="label" id="modo-l">Saída</span>
+          <div class="seg" role="radiogroup" aria-labelledby="modo-l">
+            <input type="radio" name="modo" id="modo-frag" value="frag" checked><label for="modo-frag">Trecho para colar</label>
+            <input type="radio" name="modo" id="modo-doc" value="doc"><label for="modo-doc">Documento completo</label>
+          </div>
+        </div>
+        <div class="field">
+          <label class="label" for="conteudo">Tipo de material</label>
+          <select id="conteudo">
+            <option value="auto">Automático</option>
+            <option value="manus">Caderno manuscrito</option>
+            <option value="lousa">Lousa</option>
+            <option value="livro">Página impressa</option>
+            <option value="lista">Lista de exercícios</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="label" for="model">Precisão</label>
+          <select id="model">
+            <option value="claude-haiku-5-5">Rápida</option>
+            <option value="claude-sonnet-5-5" selected>Padrão</option>
+            <option value="claude-opus-5-5">Máxima (letra difícil)</option>
+          </select>
+        </div>
+        <div class="field wide">
+          <label class="label" for="extra">Instruções extras (opcional)</label>
+          <textarea class="extra" id="extra" placeholder="Ex.: use \dfrac nas frações, não numere as equações, mantenha as letras das alternativas."></textarea>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="primary" id="go" type="button" disabled>Converter para LaTeX</button>
+        <button id="stop" type="button" hidden>Parar</button>
+        <button id="clear" type="button" disabled>Limpar fotos</button>
+      </div>
+      <p class="hint">As fotos são reduzidas a no máximo 1568 px antes do envio. Em páginas densas, recortes dão leitura melhor que a página inteira.</p>
+    </section>
+
+    <section class="panel" aria-label="Código LaTeX">
+      <div class="out-head">
+        <div class="label">2 · Código LaTeX<span class="badge" id="badge">exemplo</span></div>
+        <div class="tools">
+          <button class="small" id="copy" type="button">Copiar</button>
+          <button class="small" id="overleaf" type="button">Abrir no Overleaf</button>
+          <button class="small" id="dl" type="button">Baixar .tex</button>
+          <button class="small" id="share" type="button" hidden>Compartilhar</button>
+        </div>
+      </div>
+      <textarea id="out" spellcheck="false" aria-label="Código LaTeX gerado, editável">% EXEMPLO: é assim que o resultado aparece. Fotografe algo para gerar o seu.
+\section*{Oscilador harmônico simples}
+Para uma massa $m$ presa a uma mola de constante $k$,
+\begin{equation}
+  m\ddot{x} + kx = 0
+  \quad\Longrightarrow\quad
+  \omega_0 = \sqrt{\dfrac{k}{m}}.
+\end{equation}
+A energia mecânica se conserva:
+\begin{equation}
+  E = \tfrac{1}{2}m\dot{x}^2 + \tfrac{1}{2}kx^2 = \text{const.}
+\end{equation}</textarea>
+      <div class="status" id="status" role="status" aria-live="polite">
+        <span id="msg">Pronto para receber fotos.</span><span id="count"></span>
+      </div>
+      <p class="hint">Confira contra a foto: letra manuscrita e figuras são onde a leitura mais erra. O texto é editável. Trechos duvidosos saem marcados com <code>% ??</code>.</p>
+    </section>
+  </div>
+
+  <footer>
+    <p id="iosHint" hidden>No iPhone: abra no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”.</p>
+    <p>No Android: no Chrome, abra o menu ⋮ e escolha “Instalar app” ou “Adicionar à tela inicial”.</p>
+  </footer>
+</main>
+<script src="app.js" defer></script>
+</body>
+</html>
